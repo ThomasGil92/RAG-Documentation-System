@@ -1,0 +1,4 @@
+.env 
+doc_db
+venv
+__pycache__

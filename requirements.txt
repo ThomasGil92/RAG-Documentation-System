@@ -1,0 +1,41 @@
+# =========================
+# Web framework
+# =========================
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+
+# =========================
+# LangChain (modulaire, LCEL)
+# =========================
+langchain-core>=0.2.20
+langchain-community>=0.2.20
+langchain-openai>=0.2.20
+langchain-text-splitters>=0.2.4
+
+# =========================
+# Vector database
+# =========================
+chromadb>=0.5.5
+
+# =========================
+# LLM / embeddings utils
+# =========================
+tiktoken>=0.7.0
+openai>=1.35.0
+
+# =========================
+# HTML fetching & parsing
+# =========================
+requests>=2.32.0
+beautifulsoup4>=4.12.3
+
+# =========================
+# Configuration / env
+# =========================
+pydantic>=2.8.0
+pydantic-settings>=2.3.0
+
+# =========================
+# Optional but recommended
+# =========================
+python-dotenv>=1.0.1
