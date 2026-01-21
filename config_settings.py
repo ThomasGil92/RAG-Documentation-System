@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     """
 
     OPENAI_API_KEY: str
+    MAX_CHUNK_SIZE: int = 900
+    CHUNK_OVERLAP: int = 120
+    SIMILARITY_THRESHOLD: float = 0.6  # Utilisé comme max_distance
 
     # Configuration to load settings from .env file
     model_config = SettingsConfigDict(env_file=".env")

@@ -1,41 +1,49 @@
 # =========================
 # Web framework
 # =========================
-fastapi>=0.111.0
-uvicorn[standard]>=0.30.0
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+
+# =========================
+# HTTP client (async)
+# =========================
+httpx==0.28.1
 
 # =========================
 # LangChain (modulaire, LCEL)
 # =========================
-langchain-core>=0.2.20
-langchain-community>=0.2.20
-langchain-openai>=0.2.20
-langchain-text-splitters>=0.2.4
+langchain-core==0.3.29
+langchain-community==0.3.14
+langchain-openai==0.2.14
+langchain-text-splitters==0.3.4
 
 # =========================
 # Vector database
 # =========================
-chromadb>=0.5.5
+chromadb==0.5.23
 
 # =========================
 # LLM / embeddings utils
 # =========================
-tiktoken>=0.7.0
-openai>=1.35.0
+tiktoken==0.8.0
+openai==1.59.5
 
 # =========================
 # HTML fetching & parsing
 # =========================
-requests>=2.32.0
-beautifulsoup4>=4.12.3
+requests==2.32.3
+beautifulsoup4==4.12.3
+lxml==5.3.0
+
+# =========================
+# Web scraping / automation
+# =========================
+selenium==4.27.1
+webdriver-manager==4.0.2
 
 # =========================
 # Configuration / env
 # =========================
-pydantic>=2.8.0
-pydantic-settings>=2.3.0
-
-# =========================
-# Optional but recommended
-# =========================
-python-dotenv>=1.0.1
+pydantic==2.10.4
+pydantic-settings==2.7.0
+python-dotenv==1.0.1
