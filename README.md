@@ -2,6 +2,8 @@
 
 A production-ready **Retrieval-Augmented Generation (RAG)** system for querying documentation using semantic search and LLM-powered answers. Built with FastAPI, LangChain, ChromaDB, and OpenAI.
 
+**Modular architecture** with clean separation of concerns for maintainability and extensibility.
+
 ## 🚀 Features
 
 - **Intelligent Web Crawling**: Automatically discovers and indexes documentation pages using Selenium
@@ -26,45 +28,40 @@ A production-ready **Retrieval-Augmented Generation (RAG)** system for querying 
 
 ## 🏗️ Architecture
 
-The system implements a complete RAG pipeline:
+The system follows a **modular architecture** with clear separation of responsibilities:
 
 ```
-┌─────────────────┐
-│  Web Crawling   │  Selenium + BFS algorithm
-│  (discover)     │  Finds all documentation pages
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  HTML Fetching  │  Requests library
-│  (fetch)        │  Downloads page content
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  HTML Parsing   │  BeautifulSoup
-│  (parse)        │  Extracts structured content
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  Text Chunking  │  RecursiveCharacterTextSplitter
-│  (split)        │  Creates semantic chunks
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  Embedding      │  OpenAI Embeddings
-│  (vectorize)    │  Converts text to vectors
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  Vector Store   │  ChromaDB
-│  (persist)      │  Stores embeddings locally
-└─────────────────┘
+┌─────────────────────────────────────────────────────────┐
+│                      API Layer                          │
+│              (FastAPI Routes & App)                     │
+└───────────────────────┬─────────────────────────────────┘
+                        │
+        ┌───────────────┼───────────────┐
+        │               │               │
+        ▼               ▼               ▼
+┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+│   Scraping   │ │   Parsing    │ │     RAG      │
+│              │ │              │ │              │
+│ • Crawler    │ │ • HTML Parser│ │ • Retriever  │
+│ • Fetcher    │ │ • Chunker    │ │ • Chain      │
+└──────────────┘ └──────────────┘ └──────┬───────┘
+                                          │
+                                          ▼
+                                  ┌──────────────┐
+                                  │ VectorStore  │
+                                  │   Manager    │
+                                  └──────────────┘
+```
 
-Query Flow:
+### Pipeline Flow
+
+**Indexing:**
+```
+Web Crawling → HTML Fetching → HTML Parsing → Text Chunking → Embedding → Vector Store
+```
+
+**Querying:**
+```
 User Question → Semantic Search → Context Retrieval → LLM Generation → Answer + Sources
 ```
 
@@ -129,7 +126,12 @@ SIMILARITY_THRESHOLD=0.6
 ### Start the Server
 
 ```bash
-uvicorn main:app --reload
+uvicorn app:app --reload
+```
+
+Or using Python directly:
+```bash
+python app.py
 ```
 
 The API will be available at `http://localhost:8000`
@@ -236,16 +238,23 @@ curl -X DELETE "http://localhost:8000/index"
 
 ## 🔍 How It Works
 
-### 1. Web Crawling (`find_all_pages.py`)
+### 1. Web Crawling (`src/core/scraping/`)
 
+**Crawler** (`crawler.py`):
 - Uses **Selenium** with headless Chrome to discover pages
 - Executes JavaScript to find dynamically loaded links
 - Implements **BFS (Breadth-First Search)** for systematic exploration
 - Filters URLs by domain and prefix for security
 - Returns deduplicated list of discovered pages
 
-### 2. HTML Parsing (`main.py`)
+**Fetcher** (`fetcher.py`):
+- Fetches HTML content using requests (sync) or httpx (async)
+- Handles errors gracefully with proper logging
+- Supports timeout configuration
 
+### 2. HTML Parsing (`src/core/parsing/`)
+
+**HTML Parser** (`html_parser.py`):
 - Uses **BeautifulSoup** to parse HTML content
 - Removes non-content elements (nav, footer, scripts)
 - Extracts hierarchical structure (h1, h2, h3, h4)
@@ -255,54 +264,99 @@ curl -X DELETE "http://localhost:8000/index"
   - Source URL
   - Content
 
-### 3. Text Chunking
-
+**Chunker** (`chunker.py`):
 - Uses **RecursiveCharacterTextSplitter** from LangChain
 - Splits large documents into semantic chunks
 - Maintains context with configurable overlap
 - Preserves metadata across chunks
 
-### 4. Vector Storage
+### 3. Vector Storage (`src/core/vectorstore/`)
 
+**VectorStore Manager** (`manager.py`):
+- Centralized class for managing ChromaDB operations
 - Embeds chunks using **OpenAI Embeddings** (text-embedding-3-small)
 - Stores vectors in **ChromaDB** (local, persistent)
 - Enables fast similarity search
 - Database persisted to `./doc_db` directory
+- Provides methods: `build()`, `load()`, `exists()`, `clear()`
 
-### 5. Query Processing
+### 4. RAG Pipeline (`src/core/rag/`)
 
+**Retriever** (`retriever.py`):
 - Converts user question to embedding
 - Performs semantic search in ChromaDB
 - Filters results by similarity threshold
 - Retrieves top-k most relevant chunks
 
-### 6. Answer Generation
-
+**Chain** (`chain.py`):
 - Uses **GPT-4o-mini** for cost-effective generation
 - Constructs prompt with retrieved context
-- Generates natural language answer
+- Generates natural language answer using LangChain LCEL
 - Returns answer with source attribution
+
+### 5. API Layer (`src/api/`)
+
+**Routes** (`routes.py`):
+- Defines all REST endpoints
+- Orchestrates the complete pipeline
+- Handles errors and validation
+
+**App** (`app.py`):
+- FastAPI application configuration
+- Includes router and middleware
 
 ## 📁 Project Structure
 
 ```
 RAG-test/
-├── main.py                 # FastAPI app & RAG pipeline
-├── find_all_pages.py       # Web crawler (Selenium)
-├── config_settings.py      # Configuration management
-├── requirements.txt        # Python dependencies
-├── .env.model             # Environment template
-├── .env                   # Your environment variables (gitignored)
-├── doc_db/                # ChromaDB vector store (gitignored)
-└── README.md              # This file
+├── app.py                      # Main entry point
+├── config_settings.py          # Configuration management
+├── requirements.txt            # Python dependencies
+├── .env.model                  # Environment template
+├── .env                        # Your environment variables (gitignored)
+├── doc_db/                     # ChromaDB vector store (gitignored)
+├── src/                        # Source code (modular architecture)
+│   ├── api/                    # API Layer
+│   │   ├── app.py              # FastAPI application
+│   │   └── routes.py           # API endpoints
+│   ├── core/                   # Business Logic Layer
+│   │   ├── scraping/           # Web crawling
+│   │   │   ├── crawler.py      # Page discovery (Selenium)
+│   │   │   └── fetcher.py      # HTML fetching
+│   │   ├── parsing/            # Content processing
+│   │   │   ├── html_parser.py  # HTML parsing
+│   │   │   └── chunker.py      # Text chunking
+│   │   ├── vectorstore/        # Vector database
+│   │   │   └── manager.py      # VectorStore manager class
+│   │   └── rag/                # RAG pipeline
+│   │       ├── retriever.py    # Semantic retrieval
+│   │       └── chain.py        # RAG chain (LangChain)
+│   ├── models/                 # Data models
+│   │   └── schemas.py          # Pydantic schemas
+│   └── utils/                  # Utilities
+│       └── validation.py       # URL validation
+└── README.md                   # This file
 ```
 
-### Key Files
+### Key Components
 
-- **`main.py`**: Core application with RAG pipeline and API endpoints
-- **`find_all_pages.py`**: Web crawler for discovering documentation pages
-- **`config_settings.py`**: Pydantic settings for type-safe configuration
-- **`requirements.txt`**: All Python dependencies with versions
+**Entry Point:**
+- **`app.py`**: Main application entry point
+
+**API Layer:**
+- **`src/api/app.py`**: FastAPI application configuration
+- **`src/api/routes.py`**: REST API endpoints
+
+**Core Business Logic:**
+- **`src/core/scraping/`**: Web crawling and HTML fetching
+- **`src/core/parsing/`**: HTML parsing and text chunking
+- **`src/core/vectorstore/`**: ChromaDB management
+- **`src/core/rag/`**: RAG pipeline (retrieval + generation)
+
+**Supporting Modules:**
+- **`src/models/schemas.py`**: Pydantic request/response models
+- **`src/utils/validation.py`**: URL validation utilities
+- **`config_settings.py`**: Environment-based configuration
 
 ## 🛠️ Development
 
@@ -324,10 +378,20 @@ flake8 .
 
 ### Adding New Features
 
-1. **Custom Domains**: Modify `ALLOWED_DOMAINS` in `main.py`
-2. **Different LLM**: Change model in `create_rag_chain()` function
+1. **Custom Domains**: Modify `ALLOWED_DOMAINS` in `src/api/routes.py`
+2. **Different LLM**: Change model in `src/core/rag/chain.py` (`create_rag_chain()`)
 3. **Chunk Size**: Adjust `MAX_CHUNK_SIZE` in `.env`
 4. **Similarity Threshold**: Modify `SIMILARITY_THRESHOLD` in `.env`
+5. **New Endpoints**: Add routes in `src/api/routes.py`
+6. **Custom Parsing**: Extend `src/core/parsing/html_parser.py`
+
+### Architecture Benefits
+
+- **Modularity**: Each module has a single responsibility
+- **Testability**: Easy to test components in isolation
+- **Maintainability**: Clear code organization
+- **Extensibility**: Simple to add new features
+- **Reusability**: Independent modules can be reused
 
 ## 🐛 Troubleshooting
 
@@ -361,8 +425,8 @@ If indexing large documentation:
 ### Slow Crawling
 
 To speed up page discovery:
-- Reduce `wait_time` in `discover_pages()` (default: 1 second)
-- Use parallel fetching (modify `fetch_html_pages()`)
+- Reduce `wait_time` in `src/core/scraping/crawler.py` (`discover_pages()`, default: 1 second)
+- Use parallel fetching (modify `src/core/scraping/fetcher.py`)
 
 ## 📊 Performance Tips
 
