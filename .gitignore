@@ -3,3 +3,4 @@ doc_db
 venv
 __pycache__
 chromedriver-mac-arm64
+__init__.py
