@@ -1,3 +1,23 @@
+"""HTTP endpoints (FastAPI router) for the RAG documentation system.
+ 
+ This file is the "orchestrator" of the app:
+ - It exposes endpoints to index documentation into a vector database.
+ - It exposes an endpoint to query that database using a RAG (Retrieval-Augmented
+   Generation) chain.
+ 
+ High-level pipeline (indexing):
+ 1) Crawl URLs (discover_pages)
+ 2) Fetch HTML content (fetch_html_pages)
+ 3) Parse HTML into semantic sections (parse_doc_sections)
+ 4) Split sections into smaller chunks (refine_chunks)
+ 5) Embed + persist chunks into a vector store (VectorStoreManager)
+ 
+ High-level pipeline (querying):
+ 1) Load vector store (VectorStoreManager.load)
+ 2) Retrieve relevant chunks (retrieve_with_threshold)
+ 3) Ask the LLM to answer *only* from retrieved context (create_rag_chain)
+ """
+
 from fastapi import APIRouter, HTTPException, Query
 from datetime import datetime
 from typing import List, Optional
@@ -30,14 +50,24 @@ async def query_documentation(
         ..., min_length=3, description="Question about the documentation"
     )
 ):
+    """Answer a natural-language question using the already-indexed documentation.
+ 
+     Students: this endpoint does not crawl anything.
+     It assumes the vector store exists and focuses on:
+     - loading the persisted embeddings,
+     - retrieving relevant chunks,
+     - generating an answer grounded in those chunks.
+     """
     start_time = datetime.now()
 
     try:
         logger.info(f"Query received: {question[:150]}")
 
+        # Load persisted vector DB and create the RAG chain (prompt + LLM + retriever).
         vectorstore = vectorstore_manager.load()
         rag_chain, get_sources = create_rag_chain(vectorstore, settings.OPENAI_API_KEY)
 
+        # The chain internally retrieves context and feeds it to the LLM.
         answer = rag_chain.invoke(question)
         sources = get_sources()
 
@@ -67,6 +97,14 @@ async def index_documentation(
         None, description="Override allowed domains"
     ),
 ):
+    """Crawl a documentation site and build (or rebuild) the vector store.
+ 
+     Students: this is the heaviest endpoint.
+     It crawls pages under `prefix`, extracts text sections from HTML, chunks them,
+     and persists embeddings to disk (Chroma DB).
+ 
+     Note: rebuilding removes any previous DB at `DB_PATH`.
+     """
     start_time = datetime.now()
 
     try:
@@ -78,17 +116,21 @@ async def index_documentation(
 
         logger.info(f"Starting indexation from: {prefix}")
 
+        # 1) Discover URLs to index (using a headless browser for JS-heavy doc sites).
         pages = discover_pages(prefix)
         logger.info(f"Discovered {len(pages)} pages")
 
         if not pages:
             raise HTTPException(status_code=404, detail="No pages found to index")
 
+        # 2) Safety filter: only keep pages that match allowed domains.
         valid_pages = [url for url in pages if validate_url(url, domains)]
         logger.info(f"Validated {len(valid_pages)}/{len(pages)} pages")
 
+        # 3) Fetch raw HTML content.
         html_by_url = fetch_html_pages(valid_pages)
 
+        # 4) Parse each page into semantic sections (h2/h3/h4 + paragraphs/code).
         all_sections = []
         for url, html in html_by_url.items():
             sections = parse_doc_sections(html, url)
@@ -99,12 +141,14 @@ async def index_documentation(
 
         logger.info(f"Extracted {len(all_sections)} sections")
 
+        # 5) Chunking improves retrieval quality and keeps context sizes reasonable.
         chunks = refine_chunks(
             all_sections, 
             chunk_size=settings.MAX_CHUNK_SIZE,
             chunk_overlap=settings.CHUNK_OVERLAP
         )
 
+        # 6) Create embeddings and persist them to a local vector DB.
         vectorstore_manager.build(chunks)
 
         duration = (datetime.now() - start_time).total_seconds()

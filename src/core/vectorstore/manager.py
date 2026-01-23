@@ -1,3 +1,17 @@
+"""Vector store management.
+ 
+ This class is a small abstraction around Chroma (a local vector database) and
+ OpenAI embeddings.
+ 
+ Students:
+ - Indexing = converting chunks of text into vectors (embeddings) and persisting
+   them to disk.
+ - Querying = loading those vectors and running similarity search.
+ 
+ The persistence directory (`db_path`) is what makes indexing "stick" across
+ server restarts.
+ """
+
 from pathlib import Path
 from langchain_core.documents import Document
 from langchain_openai import OpenAIEmbeddings
@@ -11,15 +25,20 @@ logger = logging.getLogger(__name__)
 
 
 class VectorStoreManager:
+    """Build/load/clear a persisted Chroma vector store."""
+
     def __init__(self, db_path: Path, openai_api_key: str):
+        """Create a manager bound to a persistence directory and API key."""
         self.db_path = db_path
         self.openai_api_key = openai_api_key
         self.embeddings = OpenAIEmbeddings(api_key=openai_api_key)
-    
+
     def exists(self) -> bool:
+        """Return True if the persistence directory exists and is non-empty."""
         return self.db_path.exists() and any(self.db_path.iterdir())
-    
+
     def build(self, documents: List[Document]) -> Chroma:
+        """(Re)build the persisted vector store from the given documents."""
         if not documents:
             raise ValueError("No documents to index")
 
@@ -46,8 +65,9 @@ class VectorStoreManager:
             raise HTTPException(
                 status_code=500, detail=f"Failed to build vector store: {str(e)}"
             )
-    
+
     def load(self) -> Chroma:
+        """Load an existing persisted vector store from disk."""
         if not self.exists():
             raise HTTPException(
                 status_code=404,
@@ -66,8 +86,9 @@ class VectorStoreManager:
             raise HTTPException(
                 status_code=500, detail=f"Failed to load vector store: {str(e)}"
             )
-    
+
     def clear(self) -> None:
+        """Delete the persistence directory to remove all indexed vectors."""
         if self.exists():
             shutil.rmtree(self.db_path)
             logger.info("Vector store cleared")

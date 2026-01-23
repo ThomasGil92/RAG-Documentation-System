@@ -1,3 +1,16 @@
+"""RAG chain construction.
+ 
+ This module builds a LangChain pipeline that:
+ - retrieves relevant chunks from a vector store,
+ - formats them into a prompt as `context`,
+ - asks an OpenAI chat model to answer strictly from that context.
+ 
+ Students: the key idea is *grounding*.
+ If retrieval returns irrelevant chunks, the LLM will struggle.
+ If retrieval returns nothing, the prompt explicitly instructs the model to say
+ the information is not present.
+ """
+
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
@@ -27,6 +40,15 @@ Réponse:"""
 
 
 def create_rag_chain(vectorstore: Chroma, openai_api_key: str):
+    """Create the RAG chain and a helper to access retrieved source documents.
+ 
+     Returns
+     - rag_chain: a runnable LangChain object that accepts a question (str)
+       and outputs an answer (str).
+     - get_sources: a function returning the last retrieved documents.
+ 
+     Keeping the retrieved docs allows the API layer to expose source URLs.
+     """
     try:
         llm = ChatOpenAI(
             model="gpt-4o-mini", 
@@ -39,6 +61,7 @@ def create_rag_chain(vectorstore: Chroma, openai_api_key: str):
 
         def retrieve(question: str) -> str:
             nonlocal retrieved_docs
+            # This is where retrieval happens: we query the vector store.
             docs = retrieve_with_threshold(question, vectorstore)
             retrieved_docs = docs
 

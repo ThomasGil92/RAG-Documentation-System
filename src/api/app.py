@@ -1,3 +1,13 @@
+"""FastAPI application entrypoint.
+ 
+ This module is intentionally small: it creates the FastAPI `app` instance and
+ registers the API router defined in `src.api.routes`.
+ 
+ Students: treat this as the composition root of the HTTP layer.
+ - The actual endpoint logic lives in `routes.py`.
+ - Logging is configured here so every request/operation gets consistent logs.
+ """
+
 from fastapi import FastAPI
 from src.api.routes import router
 import logging

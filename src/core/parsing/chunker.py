@@ -1,3 +1,15 @@
+"""Text chunking utilities.
+ 
+ In a RAG system, we rarely embed entire pages as one big document.
+ Instead, we split content into overlapping chunks so that:
+ - retrieval is more precise (the vector search can find the exact relevant part),
+ - prompts stay within model context limits,
+ - sources can be traced back to smaller sections.
+ 
+ This module provides a single helper that uses LangChain's
+ `RecursiveCharacterTextSplitter`.
+ """
+
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.documents import Document
 from typing import List
@@ -11,6 +23,16 @@ def refine_chunks(
     chunk_size: int = 900, 
     chunk_overlap: int = 120
 ) -> List[Document]:
+    """Split a list of `Document` objects into smaller, overlapping chunks.
+ 
+     Parameters
+     - documents: Parsed sections extracted from HTML.
+     - chunk_size: Target size (in characters) for each chunk.
+     - chunk_overlap: Overlap (in characters) between consecutive chunks.
+ 
+     The overlap helps preserve continuity when an important idea sits on the
+     boundary between two chunks.
+     """
     if not documents:
         return []
 
