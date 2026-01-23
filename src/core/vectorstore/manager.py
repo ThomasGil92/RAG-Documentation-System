@@ -1,21 +1,22 @@
 """Vector store management.
- 
- This class is a small abstraction around Chroma (a local vector database) and
- OpenAI embeddings.
- 
- Students:
- - Indexing = converting chunks of text into vectors (embeddings) and persisting
-   them to disk.
- - Querying = loading those vectors and running similarity search.
- 
- The persistence directory (`db_path`) is what makes indexing "stick" across
- server restarts.
- """
+
+This class is a small abstraction around Chroma (a local vector database) and
+OpenAI embeddings.
+
+Students:
+- Indexing = converting chunks of text into vectors (embeddings) and persisting
+  them to disk.
+- Querying = loading those vectors and running similarity search.
+
+The persistence directory (`db_path`) is what makes indexing "stick" across
+server restarts.
+"""
 
 from pathlib import Path
 from langchain_core.documents import Document
 from langchain_openai import OpenAIEmbeddings
 from langchain_community.vectorstores import Chroma
+from langchain_community.vectorstores.utils import filter_complex_metadata
 from typing import List
 from fastapi import HTTPException
 import logging
@@ -52,10 +53,13 @@ class VectorStoreManager:
             self.db_path.mkdir(parents=True, exist_ok=True)
             logger.info(f"Created directory: {self.db_path}")
 
+            filtered_documents = filter_complex_metadata(documents)
+            logger.info(f"Filtered metadata from {len(documents)} documents")
+
             vectorstore = Chroma.from_documents(
-                documents=documents, 
-                embedding=self.embeddings, 
-                persist_directory=str(self.db_path)
+                documents=filtered_documents,
+                embedding=self.embeddings,
+                persist_directory=str(self.db_path),
             )
             logger.info("Vector store created and persisted successfully")
             return vectorstore
@@ -76,8 +80,7 @@ class VectorStoreManager:
 
         try:
             vectorstore = Chroma(
-                persist_directory=str(self.db_path), 
-                embedding_function=self.embeddings
+                persist_directory=str(self.db_path), embedding_function=self.embeddings
             )
             logger.info("Vector store loaded successfully")
             return vectorstore
